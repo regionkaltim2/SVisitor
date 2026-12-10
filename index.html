@@ -49,7 +49,7 @@
       align-items: center;
       justify-content: center;
       z-index: 9999;
-      transition: opacity 0.4s ease, visibility 0.4s ease;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
 
     .spinner {
@@ -74,13 +74,11 @@
   </style>
 </head>
 <body>
-  <!-- LOADING SCREEN -->
   <div id="loading" class="loading-screen">
     <div class="spinner"></div>
-    <p class="loading-text">Memuat aplikasi SMART VISITOR...</p>
+    <p id="loadingText" class="loading-text">Memuat aplikasi SMART VISITOR...</p>
   </div>
 
-  <!-- IFRAME GOOGLE APPS SCRIPT -->
   <div class="app-wrapper">
     <iframe
       id="gasFrame"
@@ -93,25 +91,61 @@
 
   <script>
     (function () {
-      var BASE_GAS_URL = "https://script.google.com/macros/s/AKfycbwNVO3CUwtubX_YF_sFiDJ4iuwx2NKrfhCGGZq52lF3rkpOrzloNMZsb6wM25I-Y_kp/exec";
+      // Pastikan URL ini sama dengan URL /exec deployment aktif terbaru Anda
+      var BASE_GAS_URL = "https://script.google.com/macros/s/AKfycbxxLAEXD_hbX3zYtLJgFr99cPgGW7ynbVkeX67uRnkVhZMBEFWoPOWW5eRIhmxw9X0/exec";
       var frame = document.getElementById("gasFrame");
       var loader = document.getElementById("loading");
-      var hiddenDone = false;
+      var loaderText = document.getElementById("loadingText");
+      var hideTimer = null;
 
-      function hideLoading() {
-        if (hiddenDone || !loader) return;
-        hiddenDone = true;
-        loader.style.opacity = "0";
-        loader.style.visibility = "hidden";
-        setTimeout(function () { loader.style.display = "none"; }, 420);
+      function showLoading(text) {
+        clearTimeout(hideTimer);
+        if (loaderText && text) loaderText.textContent = text;
+        if (!loader) return;
+        loader.style.display = "flex";
+        loader.style.opacity = "1";
+        loader.style.visibility = "visible";
+        hideTimer = setTimeout(hideLoading, 10000);
       }
 
-      // Teruskan query string (misal ?page=staff atau ?page=register&t=...) ke GAS
-      frame.addEventListener("load", hideLoading);
-      frame.src = BASE_GAS_URL + (window.location.search || "");
+      function hideLoading() {
+        clearTimeout(hideTimer);
+        if (!loader) return;
+        loader.style.opacity = "0";
+        loader.style.visibility = "hidden";
+        setTimeout(function () {
+          if (loader.style.visibility === "hidden") loader.style.display = "none";
+        }, 380);
+      }
 
-      // Pengaman agar loading screen tidak tersangkut di jaringan lambat
-      setTimeout(hideLoading, 10000);
+      function navigateFrame(pageName) {
+        var cleanPage = pageName === "staff" ? "staff" : "kiosk";
+        showLoading(cleanPage === "staff" ? "Membuka Portal Staf..." : "Membuka Layar Kiosk...");
+        try {
+          var nextUrl = window.location.pathname + "?page=" + encodeURIComponent(cleanPage);
+          window.history.replaceState(null, "", nextUrl);
+        } catch (e) { /* abaikan jika browser membatasi history */ }
+        frame.src = BASE_GAS_URL + "?page=" + encodeURIComponent(cleanPage);
+      }
+
+      // Terima pesan dari Kiosk.html / Staff.html di dalam iframe GAS
+      window.addEventListener("message", function (ev) {
+        if (!ev || !ev.data) return;
+        var isGasOrigin = /^https:\/\/([a-z0-9-]+\.)?(script\.google\.com|googleusercontent\.com)$/i.test(ev.origin || "");
+        if (!isGasOrigin) return;
+
+        if (ev.data.type === "SV_WRAPPER_PING") {
+          try {
+            if (ev.source) ev.source.postMessage({ type: "SV_WRAPPER_PONG" }, "*");
+          } catch (e) {}
+        } else if (ev.data.type === "SV_NAVIGATE") {
+          navigateFrame(ev.data.page);
+        }
+      });
+
+      frame.addEventListener("load", hideLoading);
+      showLoading("Memuat aplikasi SMART VISITOR...");
+      frame.src = BASE_GAS_URL + (window.location.search || "");
     })();
   </script>
 </body>
