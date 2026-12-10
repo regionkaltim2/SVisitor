@@ -4,73 +4,70 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>SMART VISITOR — Sistem Registrasi Tamu</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-
     html, body {
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
-      overflow: hidden;
+      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
       background: #07132c;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-
-    .app-wrapper {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
-      overflow: hidden;
-      background: #07132c;
-    }
-
-    .gas-frame {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
-      border: none;
-      display: block;
-    }
-
+    .app-wrapper { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #07132c; }
+    .gas-frame { position: absolute; inset: 0; width: 100%; height: 100%; height: 100dvh; border: none; display: block; }
     .loading-screen {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
+      position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
       background: linear-gradient(160deg, #07132c 0%, #0d224c 100%);
-      color: #ffffff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 9999;
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 9999; transition: opacity 0.35s ease, visibility 0.35s ease;
     }
-
     .spinner {
-      width: 46px;
-      height: 46px;
-      border: 4px solid rgba(255, 255, 255, 0.14);
-      border-left-color: #2dd4bf;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-      margin-bottom: 14px;
+      width: 46px; height: 46px; border: 4px solid rgba(255,255,255,0.14);
+      border-left-color: #2dd4bf; border-radius: 50%; animation: spin 0.9s linear infinite; margin-bottom: 14px;
     }
-
-    .loading-text {
-      font-weight: 600;
-      font-size: 14px;
-      letter-spacing: 0.4px;
-      color: #cbd5e1;
-      text-align: center;
-    }
-
+    .loading-text { font-weight: 600; font-size: 14px; color: #cbd5e1; text-align: center; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* TOP-LEVEL CAMERA QR SCANNER OVERLAY */
+    .scan-modal {
+      position: fixed; inset: 0; z-index: 10000;
+      background: rgba(6, 16, 34, 0.88); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .scan-modal.open { display: flex; }
+    .scan-card {
+      width: 100%; max-width: 480px; background: #0c1f45; color: #ffffff;
+      border: 1px solid rgba(45, 212, 191, 0.35); border-radius: 20px; padding: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+    .scan-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .scan-head h3 { font-size: 16px; font-weight: 800; }
+    .scan-stage {
+      position: relative; border-radius: 14px; overflow: hidden;
+      background: #000; border: 2px solid #2dd4bf; aspect-ratio: 4 / 3;
+    }
+    .scan-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .scan-reticle-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .scan-reticle {
+      width: 190px; height: 190px; border-radius: 16px; position: relative;
+      border: 2.5px solid #2dd4bf; box-shadow: 0 0 0 999px rgba(6, 16, 34, 0.45);
+    }
+    .scan-laser {
+      position: absolute; left: 8px; right: 8px; height: 2.5px;
+      background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
+      animation: laserMove 2s ease-in-out infinite;
+    }
+    @keyframes laserMove { 0%, 100% { top: 12px; } 50% { top: calc(100% - 14px); } }
+    .scan-err {
+      display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: #fef2f2; color: #991b1b; font-size: 12.5px; font-weight: 600;
+    }
+    .scan-err.show { display: block; }
+    .scan-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .scan-btn {
+      flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .scan-btn-danger { background: #dc2626; border-color: #ef4444; }
   </style>
 </head>
 <body>
@@ -89,14 +86,46 @@
     </iframe>
   </div>
 
+  <!-- MODAL KAMERA SCANNER TOP-LEVEL (BEBAS BLOKIR SANDBOX GAS) -->
+  <div id="svScanModal" class="scan-modal">
+    <div class="scan-card">
+      <div class="scan-head">
+        <h3>📷 Scan QR Pass Kepulangan</h3>
+        <span style="font-size:11.5px;color:#99f6e4;font-weight:700;">Auto Check-Out</span>
+      </div>
+      <div class="scan-stage">
+        <video id="svScanVideo" autoplay playsinline muted></video>
+        <div class="scan-reticle-wrap">
+          <div class="scan-reticle"><div class="scan-laser"></div></div>
+        </div>
+      </div>
+      <div id="svScanErr" class="scan-err"></div>
+      <div class="scan-actions">
+        <button id="svSwitchCamBtn" type="button" class="scan-btn">Ganti Kamera</button>
+        <button id="svCloseScanBtn" type="button" class="scan-btn scan-btn-danger">Tutup Kamera</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      // Pastikan URL ini sama dengan URL /exec deployment aktif terbaru Anda
-      var BASE_GAS_URL = "https://script.google.com/macros/s/AKfycbxxLAEXD_hbX3zYtLJgFr99cPgGW7ynbVkeX67uRnkVhZMBEFWoPOWW5eRIhmxw9X0/exec";
+      var BASE_GAS_URL = "https://script.google.com/macros/s/AKfycbyo-WbetoYPTX8PUPY0Rlzy-by-AFgTXnGqKt1cWh4Usmz2vpd6Q-Mie3yhFNI_llMD/exec";
       var frame = document.getElementById("gasFrame");
       var loader = document.getElementById("loading");
       var loaderText = document.getElementById("loadingText");
+      var scanModal = document.getElementById("svScanModal");
+      var scanVideo = document.getElementById("svScanVideo");
+      var scanErr = document.getElementById("svScanErr");
+      var switchCamBtn = document.getElementById("svSwitchCamBtn");
+      var closeScanBtn = document.getElementById("svCloseScanBtn");
+
       var hideTimer = null;
+      var scanStream = null;
+      var scanRaf = null;
+      var scanFacingMode = "environment";
+      var scanSourceWin = null;
+      var scanCanvas = document.createElement("canvas");
+      var scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
       function showLoading(text) {
         clearTimeout(hideTimer);
@@ -118,28 +147,98 @@
         }, 380);
       }
 
+      function stopWrapperScanner() {
+        if (scanRaf) { cancelAnimationFrame(scanRaf); scanRaf = null; }
+        if (scanStream) {
+          scanStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          scanStream = null;
+        }
+        scanVideo.srcObject = null;
+        scanModal.classList.remove("open");
+      }
+
+      function startWrapperScanner(facing) {
+        if (facing) scanFacingMode = facing;
+        scanErr.textContent = "";
+        scanErr.classList.remove("show");
+        scanModal.classList.add("open");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          scanErr.textContent = "Browser tidak mendukung akses kamera pada perangkat ini.";
+          scanErr.classList.add("show");
+          return;
+        }
+
+        if (scanStream) {
+          scanStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          scanStream = null;
+        }
+
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: scanFacingMode } }, audio: false })
+          .catch(function () {
+            return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          })
+          .then(function (stream) {
+            scanStream = stream;
+            scanVideo.srcObject = stream;
+            scanVideo.play();
+
+            function tickScan() {
+              if (!scanStream) return;
+              if (typeof jsQR !== "undefined" && scanVideo.readyState === 4 && scanVideo.videoWidth > 0) {
+                scanCanvas.width = scanVideo.videoWidth;
+                scanCanvas.height = scanVideo.videoHeight;
+                scanCtx.drawImage(scanVideo, 0, 0, scanCanvas.width, scanCanvas.height);
+                var imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+                var decoded = jsQR(imgData.data, imgData.width, imgData.height);
+                if (decoded && decoded.data) {
+                  var qrText = decoded.data;
+                  var targetWin = scanSourceWin;
+                  stopWrapperScanner();
+                  if (targetWin) {
+                    try { targetWin.postMessage({ type: "SV_QR_SCANNED", data: qrText }, "*"); } catch (e) {}
+                  }
+                  return;
+                }
+              }
+              scanRaf = requestAnimationFrame(tickScan);
+            }
+            scanRaf = requestAnimationFrame(tickScan);
+          })
+          .catch(function (err) {
+            scanErr.textContent = "Gagal membuka kamera (" + (err && err.name ? err.name : "Error") + "): " + (err && err.message ? err.message : "Pastikan izin kamera di browser & Windows sudah ON.");
+            scanErr.classList.add("show");
+          });
+      }
+
+      closeScanBtn.addEventListener("click", stopWrapperScanner);
+      switchCamBtn.addEventListener("click", function () {
+        scanFacingMode = scanFacingMode === "environment" ? "user" : "environment";
+        startWrapperScanner(scanFacingMode);
+      });
+
       function navigateFrame(pageName) {
+        stopWrapperScanner();
         var cleanPage = pageName === "staff" ? "staff" : "kiosk";
         showLoading(cleanPage === "staff" ? "Membuka Portal Staf..." : "Membuka Layar Kiosk...");
         try {
-          var nextUrl = window.location.pathname + "?page=" + encodeURIComponent(cleanPage);
-          window.history.replaceState(null, "", nextUrl);
-        } catch (e) { /* abaikan jika browser membatasi history */ }
+          window.history.replaceState(null, "", window.location.pathname + "?page=" + encodeURIComponent(cleanPage));
+        } catch (e) {}
         frame.src = BASE_GAS_URL + "?page=" + encodeURIComponent(cleanPage);
       }
 
-      // Terima pesan dari Kiosk.html / Staff.html di dalam iframe GAS
       window.addEventListener("message", function (ev) {
         if (!ev || !ev.data) return;
         var isGasOrigin = /^https:\/\/([a-z0-9-]+\.)?(script\.google\.com|googleusercontent\.com)$/i.test(ev.origin || "");
         if (!isGasOrigin) return;
 
         if (ev.data.type === "SV_WRAPPER_PING") {
-          try {
-            if (ev.source) ev.source.postMessage({ type: "SV_WRAPPER_PONG" }, "*");
-          } catch (e) {}
+          try { if (ev.source) ev.source.postMessage({ type: "SV_WRAPPER_PONG" }, "*"); } catch (e) {}
         } else if (ev.data.type === "SV_NAVIGATE") {
           navigateFrame(ev.data.page);
+        } else if (ev.data.type === "SV_OPEN_SCANNER") {
+          scanSourceWin = ev.source;
+          startWrapperScanner(ev.data.facingMode || "user");
         }
       });
 
